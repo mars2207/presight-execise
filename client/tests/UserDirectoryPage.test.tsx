@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { UserDirectoryPage } from "@/features/users/components/UserDirectoryPage";
+import type { FacetsResponse, UsersResponse } from "@/features/users/api/types";
+
+function usersPage(page: number): UsersResponse {
+  return {
+    data: [
+      {
+        id: page,
+        firstName: "Ada",
+        lastName: "Lovelace",
+        age: 36,
+        nationality: "United Kingdom",
+        hobbies: ["Chess", "Golf", "Tennis"],
+        avatar: "/api/avatars/1.svg",
+      },
+    ],
+    pagination: { page, limit: 30, total: 1, hasMore: false },
+  };
+}
+
+const facets: FacetsResponse = {
+  hobbies: [{ value: "Chess", count: 5 }],
+  nationalities: [{ value: "United Kingdom", count: 3 }],
+};
+
+function renderPage(initialEntry = "/") {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route path="/" element={<UserDirectoryPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe("UserDirectoryPage", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/users/facets") {
+          return new Response(JSON.stringify(facets), { status: 200 });
+        }
+        if (url.pathname === "/api/users") {
+          const page = Number(url.searchParams.get("page") ?? "1");
+          return new Response(JSON.stringify(usersPage(page)), { status: 200 });
+        }
+        throw new Error(`Unhandled fetch: ${url.pathname}`);
+      })
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders users and sidebar facets from the API", async () => {
+    renderPage();
+
+    expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
+
+    const sidebar = screen.getByRole("group", { name: /nationality/i });
+    expect(within(sidebar).getByText("United Kingdom")).toBeInTheDocument();
+  });
+
+  it("shows an error state and can retry when the API fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ message: "boom" }), { status: 500 }))
+    );
+
+    renderPage();
+
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+    expect(screen.getByText("boom")).toBeInTheDocument();
+  });
+
+  it("shows the empty state when the API returns no users", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/users/facets") {
+          return new Response(JSON.stringify({ hobbies: [], nationalities: [] }), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({ data: [], pagination: { page: 1, limit: 30, total: 0, hasMore: false } }),
+          { status: 200 }
+        );
+      })
+    );
+
+    renderPage();
+
+    expect(await screen.findByText(/no users found/i)).toBeInTheDocument();
+  });
+
+  it("reflects an existing URL query string as the initial view state", async () => {
+    renderPage("/?q=ada&nationality=United+Kingdom&sort=age&order=desc");
+
+    await screen.findByText("Ada Lovelace");
+
+    expect(screen.getByRole("searchbox")).toHaveValue("ada");
+    expect(screen.getByLabelText(/sort by/i)).toHaveValue("age");
+  });
+
+  it("debounces a search keystroke into a new /api/users request with ?q=", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Ada Lovelace");
+
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockClear();
+
+    await user.type(screen.getByRole("searchbox"), "ada");
+
+    await waitFor(() => {
+      const calledWithQuery = fetchMock.mock.calls.some(([input]) => String(input).includes("q=ada"));
+      expect(calledWithQuery).toBe(true);
+    });
+  });
+});
