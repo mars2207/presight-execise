@@ -23,8 +23,11 @@ export function UserCard({ user }: UserCardProps) {
           <p className="truncate font-semibold text-slate-900">
             {user.firstName} {user.lastName}
           </p>
-          <div className="mt-0.5 flex items-center justify-between gap-2 text-sm text-slate-500">
+          <div className="mt-0.5 flex items-center gap-1.5 text-sm text-slate-500">
             <span className="truncate">{user.nationality}</span>
+            <span className="flex-shrink-0" aria-hidden="true">
+              ·
+            </span>
             <span className="flex-shrink-0">{user.age}</span>
           </div>
         </div>
