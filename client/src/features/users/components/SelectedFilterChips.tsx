@@ -18,7 +18,7 @@ export function SelectedFilterChips({
   if (nationalities.length === 0 && hobbies.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-label="Active filters">
+    <div className="selected-filters" aria-label="Active filters">
       {nationalities.map((value) => (
         <Chip key={`nationality-${value}`} label={value} onRemove={() => onRemoveNationality(value)} />
       ))}
@@ -28,7 +28,7 @@ export function SelectedFilterChips({
       <button
         type="button"
         onClick={onClearAll}
-        className="text-xs font-medium text-slate-500 underline decoration-dotted hover:text-slate-700"
+        className="selected-filters__clear"
       >
         Clear all
       </button>

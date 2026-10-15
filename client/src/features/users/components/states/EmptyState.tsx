@@ -7,9 +7,9 @@ interface EmptyStateProps {
 
 export function EmptyState({ hasActiveFilters, onClearFilters }: EmptyStateProps) {
   return (
-    <div className="flex h-64 flex-col items-center justify-center gap-3 p-6 text-center text-slate-500">
-      <p className="text-base font-medium text-slate-700">No users found</p>
-      <p className="max-w-sm text-sm">
+    <div className="empty-state">
+      <p className="empty-state__title">No users found</p>
+      <p className="empty-state__hint">
         {hasActiveFilters
           ? "Try removing some filters or adjusting your search."
           : "There are no users to show yet."}

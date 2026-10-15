@@ -8,7 +8,7 @@ interface DrawerProps {
   children: ReactNode;
 }
 
-/** Mobile slide-over. Hidden entirely above the `md` breakpoint, where the sidebar renders inline instead. */
+/** Mobile slide-over. `.drawer` is hidden by media query from 768px up, where the sidebar renders inline instead. */
 export function Drawer({ open, onClose, title, children }: DrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -22,22 +22,12 @@ export function Drawer({ open, onClose, title, children }: DrawerProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 md:hidden">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden="true" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="absolute inset-y-0 left-0 w-[85%] max-w-sm overflow-y-auto bg-white p-4 shadow-xl"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-slate-500 hover:bg-slate-100"
-            aria-label="Close filters"
-          >
+    <div className="drawer">
+      <div className="drawer__backdrop" onClick={onClose} aria-hidden="true" />
+      <div className="drawer__panel" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="drawer__header">
+          <h2 className="drawer__title">{title}</h2>
+          <button type="button" onClick={onClose} className="drawer__close" aria-label="Close filters">
             ✕
           </button>
         </div>

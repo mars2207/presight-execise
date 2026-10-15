@@ -15,6 +15,7 @@ interface UserListProps {
   onRetryNextPage: () => void;
 }
 
+/** Must stay in sync with `--card-height` / `--row-gap` in styles/index.css. */
 const CARD_HEIGHT = 152;
 const ROW_GAP = 16;
 const ROW_HEIGHT = CARD_HEIGHT + ROW_GAP;
@@ -24,6 +25,8 @@ const ROW_HEIGHT = CARD_HEIGHT + ROW_GAP;
  * individual cards) are the virtualization unit — `useColumnCount` decides
  * how many cards fit per row from the container's measured width, and a
  * trailing sentinel row triggers `onLoadMore` once it scrolls into view.
+ * Row offsets and the per-row column count come from the virtualizer and
+ * the measured width, so those stay as inline styles.
  */
 export function UserList({
   users,
@@ -59,12 +62,12 @@ export function UserList({
   return (
     <div
       ref={parentRef}
-      className="h-[calc(100vh-280px)] min-h-[420px] overflow-y-auto"
+      className="user-list"
       role="feed"
       aria-busy={isFetchingNextPage}
       aria-label="User results"
     >
-      <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
+      <div className="user-list__canvas" style={{ height: virtualizer.getTotalSize() }}>
         {virtualRows.map((virtualRow) => {
           const loader = isLoaderRow(virtualRow.index, users.length, columns);
           const indices = loader ? [] : itemIndicesForRow(virtualRow.index, users.length, columns);
@@ -72,39 +75,29 @@ export function UserList({
           return (
             <div
               key={virtualRow.key}
+              className="user-list__row"
               data-index={virtualRow.index}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                height: virtualRow.size,
-                transform: `translateY(${virtualRow.start}px)`,
-              }}
+              style={{ height: virtualRow.size, transform: `translateY(${virtualRow.start}px)` }}
             >
               {loader ? (
-                <div className="flex h-[152px] items-center justify-center">
+                <div className="user-list__loader">
                   {nextPageErrorMessage ? (
-                    <div className="flex flex-col items-center gap-2 text-center">
-                      <p className="text-sm text-rose-600">{nextPageErrorMessage}</p>
-                      <button
-                        type="button"
-                        onClick={onRetryNextPage}
-                        className="text-sm font-medium text-indigo-600 underline hover:text-indigo-700"
-                      >
+                    <div className="user-list__loader-error">
+                      <p className="user-list__loader-error-message">{nextPageErrorMessage}</p>
+                      <button type="button" onClick={onRetryNextPage} className="user-list__loader-retry">
                         Retry
                       </button>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2 text-sm text-slate-500">
-                      <Spinner className="h-4 w-4" />
+                    <div className="user-list__loader-status">
+                      <Spinner size="small" />
                       Loading more…
                     </div>
                   )}
                 </div>
               ) : (
                 <div
-                  className="grid h-[152px] gap-4 pb-4"
+                  className="user-list__grid"
                   style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
                 >
                   {indices.map((index) => {

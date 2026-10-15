@@ -1,4 +1,4 @@
-/** Responsive column breakpoints for the card grid, mirroring Tailwind's sm/lg. */
+/** Responsive column breakpoints for the card grid; must match the 640px/1024px media queries in styles/index.css. */
 export function computeColumnCount(containerWidth: number): number {
   if (containerWidth >= 1024) return 3;
   if (containerWidth >= 640) return 2;

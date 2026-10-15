@@ -52,6 +52,24 @@ to set up on your machine.
 > **Don't run both at once** — local dev and Docker both use port 4000, so
 > stop one before starting the other.
 
+### Which one should I use?
+
+Use **Option A while writing code** and **Option B to verify the build**.
+
+`npm run dev` runs the Vite dev server, which hot-reloads: save a file and
+the browser updates in place, keeping component state (what you typed in the
+search box, scroll position, which filters are open). Editing CSS doesn't
+even re-run the components.
+
+`docker compose up --build` deliberately does *not* do this — it's the
+production path. The Dockerfile `COPY`s the source into the image and runs
+`vite build`, so the client becomes static files in `client/dist` that
+Express serves; there's no Vite process and no HMR socket. Every code change
+means a full rebuild (reinstall → type-check → bundle → restart), which is
+far too slow for a debugging loop. That's the point of it, though: it's what
+catches problems that only appear in a production build, so it's worth
+running once before you hand the project over.
+
 The sections below cover the same setup in more detail (environment
 variables, resetting Docker's data volume, useful scripts, etc.).
 
@@ -59,7 +77,7 @@ variables, resetting Docker's data volume, useful scripts, etc.).
 
 | | |
 |---|---|
-| Client | React 19, Vite, TypeScript, Tailwind CSS v4, React Router v7, TanStack Query, TanStack Virtual |
+| Client | React 19, Vite, TypeScript, hand-written CSS (semantic class names + custom properties), React Router v7, TanStack Query, TanStack Virtual |
 | Server | Node.js 24, Express 5, TypeScript, [`node:sqlite`](https://nodejs.org/api/sqlite.html) (built-in, no native module compilation), Zod |
 | Data | SQLite file, deterministically seeded with [`@faker-js/faker`](https://fakerjs.dev/) |
 | Tests | Vitest (+ Testing Library on the client) |
@@ -228,6 +246,15 @@ useful for Docker environments without outbound internet.
 - **Single-container deployment.** Express serves the built client (with SPA
   fallback for client-side routes) alongside the API, so Docker Compose only
   needs one service and one port.
+- **Plain CSS with semantic class names.** All styling lives in
+  `client/src/styles/index.css`, keyed off names that match the component
+  that renders them (`.user-card__avatar`, `.facet-group__count`), with a
+  custom-property token block at the top for colors, spacing, and radii.
+  Only genuinely per-render values stay as inline `style`: the virtualizer's
+  row offsets and the grid's computed column count. Note that the
+  breakpoints in `gridLayout.ts` (640px/1024px) must stay in sync with the
+  media queries in the stylesheet, and `CARD_HEIGHT`/`ROW_GAP` in
+  `UserList.tsx` with `--card-height`/`--row-gap`.
 
 ## Testing
 

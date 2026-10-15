@@ -19,7 +19,7 @@ export function FilterSidebar({
   onToggleHobby,
 }: FilterSidebarProps) {
   return (
-    <div className="space-y-6">
+    <div className="filter-sidebar">
       <FacetGroup
         title="Nationality"
         facets={facets?.nationalities ?? []}

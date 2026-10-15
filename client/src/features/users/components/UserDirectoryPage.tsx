@@ -45,18 +45,18 @@ export function UserDirectoryPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-4">
-          <h1 className="text-lg font-semibold text-slate-900">User Directory</h1>
-          <p className="text-sm text-slate-500">
+    <div className="user-directory">
+      <header className="user-directory__header">
+        <div className="user-directory__header-inner">
+          <h1 className="user-directory__title">User Directory</h1>
+          <p className="user-directory__subtitle">
             {typeof total === "number" ? `${total.toLocaleString()} people` : "Browse, search, and filter people"}
           </p>
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 p-4 md:flex-row md:items-start">
-        <aside className="hidden w-64 flex-shrink-0 rounded-xl border border-slate-200 bg-white p-4 md:block">
+      <div className="user-directory__body">
+        <aside className="user-directory__sidebar">
           {sidebar}
         </aside>
 
@@ -64,18 +64,18 @@ export function UserDirectoryPage() {
           {sidebar}
         </Drawer>
 
-        <main className="min-w-0 flex-1 space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <main className="user-directory__main">
+          <div className="user-directory__toolbar">
             <SearchInput value={filters.q} onChange={setQuery} />
-            <div className="flex items-center gap-2">
+            <div className="user-directory__toolbar-actions">
               <button
                 type="button"
                 onClick={() => setIsMobileFiltersOpen(true)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 md:hidden"
+                className="user-directory__filters-toggle"
               >
                 Filters
                 {filters.nationalities.length + filters.hobbies.length > 0 && (
-                  <span className="ml-1.5 rounded-full bg-indigo-600 px-1.5 py-0.5 text-xs font-semibold text-white">
+                  <span className="user-directory__filters-count">
                     {filters.nationalities.length + filters.hobbies.length}
                   </span>
                 )}
@@ -92,7 +92,7 @@ export function UserDirectoryPage() {
             onClearAll={clearAll}
           />
 
-          <div className="rounded-xl border border-slate-200 bg-white">
+          <div className="user-directory__results">
             {usersQuery.isPending ? (
               <ListLoadingState />
             ) : usersQuery.isError ? (

@@ -16,15 +16,15 @@ interface SortControlsProps {
 
 export function SortControls({ sort, order, onSortChange, onOrderChange }: SortControlsProps) {
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor="sort-field" className="sr-only">
+    <div className="sort-controls">
+      <label htmlFor="sort-field" className="visually-hidden">
         Sort by
       </label>
       <select
         id="sort-field"
         value={sort}
         onChange={(event) => onSortChange(event.target.value as SortField)}
-        className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        className="sort-controls__select"
       >
         {SORT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
@@ -36,7 +36,7 @@ export function SortControls({ sort, order, onSortChange, onOrderChange }: SortC
         type="button"
         onClick={() => onOrderChange(order === "asc" ? "desc" : "asc")}
         aria-label={`Currently sorting ${order === "asc" ? "ascending" : "descending"}. Click to reverse.`}
-        className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50"
+        className="sort-controls__order"
       >
         {order === "asc" ? "↑ Asc" : "↓ Desc"}
       </button>
