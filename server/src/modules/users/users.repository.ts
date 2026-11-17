@@ -22,10 +22,10 @@ interface WhereOptions {
 
 /**
  * Builds the shared WHERE clause used by both the user listing and the facet
- * queries. `includeNationality` / `includeHobby` let facet queries omit their
- * own dimension (so, e.g., the hobby counts reflect text + nationality
- * filters but not the hobby selection itself — standard faceted-search
- * behavior).
+ * queries. `includeNationality` / `includeHobby` let a facet query omit a
+ * dimension: the nationality facet omits its own (OR) selection so picking
+ * one country doesn't hide the others; the hobby facet includes everything,
+ * since AND-narrowing counts are what a hobby checkbox actually does.
  */
 function buildWhereClause(
   filters: UserFilters,
@@ -68,6 +68,20 @@ function buildWhereClause(
     clause: conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "",
     params,
   };
+}
+
+/** Adds one more condition to a clause produced by `buildWhereClause`. */
+function andCondition(clause: string, condition: string): string {
+  return clause ? `${clause} AND ${condition}` : `WHERE ${condition}`;
+}
+
+/**
+ * Returns one entry per selected value, in selection order, using 0 for
+ * values the query didn't return (GROUP BY never yields empty groups).
+ */
+function withZeroCounts(selected: string[], rows: FacetValue[]): FacetValue[] {
+  const counts = new Map(rows.map((row) => [row.value, row.count]));
+  return [...new Set(selected)].map((value) => ({ value, count: counts.get(value) ?? 0 }));
 }
 
 function getHobbiesForUsers(db: DatabaseSync, userIds: number[]): Map<number, string[]> {
@@ -133,14 +147,15 @@ export function findUsers(
   };
 }
 
-export function getHobbyFacets(
-  filters: Omit<UserFilters, "hobbies">,
-  db: DatabaseSync = getDb()
-): FacetValue[] {
-  const { clause, params } = buildWhereClause(
-    { q: filters.q, nationalities: filters.nationalities, hobbies: [] },
-    { includeNationality: true, includeHobby: false }
-  );
+/**
+ * Hobby counts are computed over the *current result set* (text +
+ * nationality + hobby selection). Because hobby filtering is AND, this
+ * answers "how many of the users I'm viewing also have hobby X" — i.e. what
+ * the list would shrink to if X were added. Selected hobbies always count
+ * as the full result total.
+ */
+export function getHobbyFacets(filters: UserFilters, db: DatabaseSync = getDb()): FacetValue[] {
+  const { clause, params } = buildWhereClause(filters, { includeNationality: true, includeHobby: true });
 
   return db
     .prepare(
@@ -154,6 +169,55 @@ export function getHobbyFacets(
        LIMIT 20`
     )
     .all(...params) as unknown as FacetValue[];
+}
+
+/**
+ * Counts for each *selected* hobby under the same filters as
+ * `getHobbyFacets`, regardless of top-20 rank and including zeros, so the
+ * sidebar can show a real number for every checked box.
+ */
+export function getSelectedHobbyCounts(filters: UserFilters, db: DatabaseSync = getDb()): FacetValue[] {
+  if (filters.hobbies.length === 0) return [];
+  const { clause, params } = buildWhereClause(filters, { includeNationality: true, includeHobby: true });
+  const placeholders = filters.hobbies.map(() => "?").join(", ");
+
+  const rows = db
+    .prepare(
+      `SELECT h.name AS value, COUNT(*) AS count
+       FROM user_hobbies uh
+       JOIN hobbies h ON h.id = uh.hobby_id
+       JOIN users u ON u.id = uh.user_id
+       ${andCondition(clause, `h.name IN (${placeholders})`)}
+       GROUP BY h.name`
+    )
+    .all(...params, ...filters.hobbies) as unknown as FacetValue[];
+
+  return withZeroCounts(filters.hobbies, rows);
+}
+
+/**
+ * Counts for each *selected* nationality under the same filters as
+ * `getNationalityFacets` (nationality selection itself ignored), regardless
+ * of top-20 rank and including zeros.
+ */
+export function getSelectedNationalityCounts(filters: UserFilters, db: DatabaseSync = getDb()): FacetValue[] {
+  if (filters.nationalities.length === 0) return [];
+  const { clause, params } = buildWhereClause(
+    { q: filters.q, nationalities: [], hobbies: filters.hobbies },
+    { includeNationality: false, includeHobby: true }
+  );
+  const placeholders = filters.nationalities.map(() => "?").join(", ");
+
+  const rows = db
+    .prepare(
+      `SELECT u.nationality AS value, COUNT(*) AS count
+       FROM users u
+       ${andCondition(clause, `u.nationality IN (${placeholders})`)}
+       GROUP BY u.nationality`
+    )
+    .all(...params, ...filters.nationalities) as unknown as FacetValue[];
+
+  return withZeroCounts(filters.nationalities, rows);
 }
 
 export function getNationalityFacets(

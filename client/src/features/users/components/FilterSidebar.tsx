@@ -23,6 +23,7 @@ export function FilterSidebar({
       <FacetGroup
         title="Nationality"
         facets={facets?.nationalities ?? []}
+        selectedCounts={facets?.selected.nationalities ?? []}
         selected={selectedNationalities}
         onToggle={onToggleNationality}
         isLoading={isFacetsLoading}
@@ -30,6 +31,7 @@ export function FilterSidebar({
       <FacetGroup
         title="Hobbies"
         facets={facets?.hobbies ?? []}
+        selectedCounts={facets?.selected.hobbies ?? []}
         selected={selectedHobbies}
         onToggle={onToggleHobby}
         isLoading={isFacetsLoading}

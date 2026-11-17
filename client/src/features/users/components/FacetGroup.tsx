@@ -4,24 +4,28 @@ import { FacetSkeleton } from "./states/LoadingState";
 interface FacetGroupProps {
   title: string;
   facets: FacetValue[];
+  /** Server counts for every selected value (including 0 and values outside the top 20). */
+  selectedCounts: FacetValue[];
   selected: string[];
   onToggle: (value: string) => void;
   isLoading: boolean;
 }
 
 /**
- * Renders the top-20 facet values with counts. Faceted (non-self-limiting)
- * semantics: this list is computed by the server ignoring its *own*
- * dimension's selection (e.g. the hobby list still reflects text +
- * nationality filters, just not the hobby selection), so picking one value
- * doesn't collapse the list down to only that value — you can keep adding
- * more. Anything the user has selected that fell out of the current top-20
- * stays pinned at the bottom so it's still visible and removable.
+ * Renders the top-20 facet values with counts as computed by the server.
+ * Hobby counts reflect the full current result set (AND semantics: "how many
+ * of these users also have X"); nationality counts ignore the nationality
+ * selection itself so you can keep OR-ing more countries in. Anything the
+ * user has selected that fell out of the current top-20 stays pinned at the
+ * bottom with its real count (from `selectedCounts`), so it's still visible
+ * and removable, and a 0 is shown dimmed rather than hidden.
  */
-export function FacetGroup({ title, facets, selected, onToggle, isLoading }: FacetGroupProps) {
+export function FacetGroup({ title, facets, selectedCounts, selected, onToggle, isLoading }: FacetGroupProps) {
+  const selectedCountByValue = new Map(selectedCounts.map((f) => [f.value, f.count]));
   const pinned = selected
     .filter((value) => !facets.some((facet) => facet.value === value))
-    .map((value) => ({ value, count: undefined as number | undefined }));
+    // `undefined` only while a just-toggled value's counts are still loading.
+    .map((value) => ({ value, count: selectedCountByValue.get(value) }));
   const displayed = [...facets.map((f) => ({ value: f.value, count: f.count as number | undefined })), ...pinned];
 
   return (
@@ -35,9 +39,10 @@ export function FacetGroup({ title, facets, selected, onToggle, isLoading }: Fac
         <ul className="facet-group__list">
           {displayed.map((facet) => {
             const isSelected = selected.includes(facet.value);
+            const isZero = facet.count === 0;
             return (
               <li key={facet.value} className="facet-group__item">
-                <label className="facet-group__option">
+                <label className={isZero ? "facet-group__option facet-group__option--zero" : "facet-group__option"}>
                   <span className="facet-group__option-label">
                     <input
                       className="facet-group__checkbox"
@@ -47,7 +52,7 @@ export function FacetGroup({ title, facets, selected, onToggle, isLoading }: Fac
                     />
                     <span className="facet-group__value">{facet.value}</span>
                   </span>
-                  <span className="facet-group__count">{facet.count ?? "selected"}</span>
+                  <span className="facet-group__count">{facet.count ?? "…"}</span>
                 </label>
               </li>
             );

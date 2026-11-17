@@ -1,4 +1,10 @@
-import { findUsers, getHobbyFacets, getNationalityFacets } from "./users.repository.js";
+import {
+  findUsers,
+  getHobbyFacets,
+  getNationalityFacets,
+  getSelectedHobbyCounts,
+  getSelectedNationalityCounts,
+} from "./users.repository.js";
 import { toUser } from "./users.mapper.js";
 import { computeHasMore } from "../../lib/pagination.js";
 import type { FacetsQuery, UsersQuery } from "./users.schema.js";
@@ -25,8 +31,13 @@ export function listUsers(query: UsersQuery): UsersResult {
 }
 
 export function getFacets(query: FacetsQuery): FacetsResult {
+  const filters = { q: query.q, nationalities: query.nationality, hobbies: query.hobby };
   return {
-    hobbies: getHobbyFacets({ q: query.q, nationalities: query.nationality }),
+    hobbies: getHobbyFacets(filters),
     nationalities: getNationalityFacets({ q: query.q, hobbies: query.hobby }),
+    selected: {
+      hobbies: getSelectedHobbyCounts(filters),
+      nationalities: getSelectedNationalityCounts(filters),
+    },
   };
 }

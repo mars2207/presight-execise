@@ -1,6 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { findUsers, getHobbyFacets, getNationalityFacets } from "../src/modules/users/users.repository.js";
+import {
+  findUsers,
+  getHobbyFacets,
+  getNationalityFacets,
+  getSelectedHobbyCounts,
+  getSelectedNationalityCounts,
+} from "../src/modules/users/users.repository.js";
 import { createTestDb, type FixtureUser } from "./testDb.js";
 
 // A small, hand-crafted dataset (not the random seed data) so every expected
@@ -158,15 +164,44 @@ describe("pagination", () => {
   });
 });
 
-describe("faceted counts (self-exclusion)", () => {
-  it("hobby facet reflects text + nationality filters but ignores the hobby selection itself", () => {
+describe("facet counts", () => {
+  it("hobby facet reflects text + nationality filters", () => {
     // FR users: Bob Smith [Chess,Golf,Tennis], Carol Ann [], Dave Ann [Golf]
-    const facets = getHobbyFacets({ q: undefined, nationalities: ["FR"] }, db);
+    const facets = getHobbyFacets({ q: undefined, nationalities: ["FR"], hobbies: [] }, db);
     expect(facets).toEqual([
       { value: "Golf", count: 2 },
       { value: "Chess", count: 1 },
       { value: "Tennis", count: 1 },
     ]);
+  });
+
+  it("hobby facet counts only users matching the current hobby selection (AND narrowing)", () => {
+    // Users with Golf: Alice Smith [Chess,Golf], Bob Smith [Chess,Golf,Tennis],
+    // Dave Ann [Golf], Eve Golf [Chess,Golf,Tennis]
+    const facets = getHobbyFacets({ q: undefined, nationalities: [], hobbies: ["Golf"] }, db);
+    expect(facets).toEqual([
+      { value: "Golf", count: 4 },
+      { value: "Chess", count: 3 },
+      { value: "Tennis", count: 2 },
+    ]);
+  });
+
+  it("hobby facet matches the user list total for each selected hobby", () => {
+    const filters = { q: undefined, nationalities: ["FR"], hobbies: ["Chess", "Golf"] };
+    const { total } = findUsers(filters, "first_name", "asc", 1, 50, db);
+    const facets = getHobbyFacets(filters, db);
+    // Only Bob Smith (FR) has both Chess and Golf.
+    expect(total).toBe(1);
+    expect(facets).toEqual([
+      { value: "Chess", count: 1 },
+      { value: "Golf", count: 1 },
+      { value: "Tennis", count: 1 },
+    ]);
+  });
+
+  it("hobby facet is empty when the selection matches no users", () => {
+    // No US user has Tennis.
+    expect(getHobbyFacets({ q: undefined, nationalities: ["US"], hobbies: ["Tennis"] }, db)).toEqual([]);
   });
 
   it("nationality facet reflects text + hobby filters but ignores the nationality selection itself", () => {
@@ -183,5 +218,46 @@ describe("faceted counts (self-exclusion)", () => {
     const facets = getNationalityFacets({ q: "Ann", hobbies: [] }, db);
     // Only Carol Ann and Dave Ann match "Ann", both FR.
     expect(facets).toEqual([{ value: "FR", count: 2 }]);
+  });
+});
+
+describe("selected value counts", () => {
+  it("returns nothing when nothing is selected", () => {
+    const filters = { q: undefined, nationalities: [], hobbies: [] };
+    expect(getSelectedHobbyCounts(filters, db)).toEqual([]);
+    expect(getSelectedNationalityCounts(filters, db)).toEqual([]);
+  });
+
+  it("counts selected hobbies over the full current result set", () => {
+    // Chess AND Golf, from FR or US: Alice Smith (US), Bob Smith (FR)
+    const filters = { q: undefined, nationalities: ["FR", "US"], hobbies: ["Chess", "Golf"] };
+    expect(getSelectedHobbyCounts(filters, db)).toEqual([
+      { value: "Chess", count: 2 },
+      { value: "Golf", count: 2 },
+    ]);
+  });
+
+  it("reports 0 for a selected hobby no remaining user has", () => {
+    // No US user has Tennis.
+    const filters = { q: undefined, nationalities: ["US"], hobbies: ["Tennis"] };
+    expect(getSelectedHobbyCounts(filters, db)).toEqual([{ value: "Tennis", count: 0 }]);
+  });
+
+  it("counts selected nationalities ignoring the nationality selection, in selection order, with zeros", () => {
+    // Chess AND Golf (any nationality): Alice Smith (US), Bob Smith (FR), Eve Golf (DE)
+    const filters = { q: undefined, nationalities: ["FR", "JP", "US"], hobbies: ["Chess", "Golf"] };
+    expect(getSelectedNationalityCounts(filters, db)).toEqual([
+      { value: "FR", count: 1 },
+      { value: "JP", count: 0 },
+      { value: "US", count: 1 },
+    ]);
+  });
+
+  it("agrees with the top-20 facet counts for values that appear in both", () => {
+    const filters = { q: undefined, nationalities: ["FR"], hobbies: ["Golf"] };
+    const top = new Map(getHobbyFacets(filters, db).map((f) => [f.value, f.count]));
+    for (const { value, count } of getSelectedHobbyCounts(filters, db)) {
+      expect(top.get(value)).toBe(count);
+    }
   });
 });

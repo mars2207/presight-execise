@@ -30,8 +30,15 @@ export interface FacetValue {
 }
 
 export interface FacetsResponse {
+  /** Top 20 hobbies for the current filters. */
   hobbies: FacetValue[];
+  /** Top 20 nationalities for the current filters (ignoring the nationality selection). */
   nationalities: FacetValue[];
+  /** Counts for every selected value under the same rules, including zeros and values outside the top 20. */
+  selected: {
+    hobbies: FacetValue[];
+    nationalities: FacetValue[];
+  };
 }
 
 /** The filter/sort portion of view state — everything that lives in the URL except pagination. */

@@ -38,8 +38,15 @@ export interface UsersResult {
 }
 
 export interface FacetsResult {
+  /** Top 20 hobbies for the current filters. */
   hobbies: FacetValue[];
+  /** Top 20 nationalities for the current filters (ignoring the nationality selection). */
   nationalities: FacetValue[];
+  /** Counts for every selected value under the same rules, including zeros and values outside the top 20. */
+  selected: {
+    hobbies: FacetValue[];
+    nationalities: FacetValue[];
+  };
 }
 
 export interface UserFilters {

@@ -26,6 +26,7 @@ function usersPage(page: number): UsersResponse {
 const facets: FacetsResponse = {
   hobbies: [{ value: "Chess", count: 5 }],
   nationalities: [{ value: "United Kingdom", count: 3 }],
+  selected: { hobbies: [], nationalities: [] },
 };
 
 function renderPage(initialEntry = "/") {
@@ -72,6 +73,32 @@ describe("UserDirectoryPage", () => {
     expect(within(sidebar).getByText("United Kingdom")).toBeInTheDocument();
   });
 
+  it("shows the real count (including 0) for a selected value outside the top 20", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/users/facets") {
+          const body: FacetsResponse = {
+            ...facets,
+            selected: { hobbies: [], nationalities: [{ value: "Japan", count: 0 }] },
+          };
+          return new Response(JSON.stringify(body), { status: 200 });
+        }
+        return new Response(JSON.stringify(usersPage(1)), { status: 200 });
+      })
+    );
+
+    renderPage("/?nationality=Japan");
+
+    const sidebar = await screen.findByRole("group", { name: /nationality/i });
+    const japan = (await within(sidebar).findByText("Japan")).closest("label");
+    expect(japan).not.toBeNull();
+    await waitFor(() => expect(within(japan as HTMLElement).getByText("0")).toBeInTheDocument());
+    expect(japan).toHaveClass("facet-group__option--zero");
+    expect(within(japan as HTMLElement).getByRole("checkbox")).toBeChecked();
+  });
+
   it("shows an error state and can retry when the API fails", async () => {
     vi.stubGlobal(
       "fetch",
@@ -90,7 +117,7 @@ describe("UserDirectoryPage", () => {
       vi.fn(async (input: string | URL) => {
         const url = new URL(String(input), "http://localhost");
         if (url.pathname === "/api/users/facets") {
-          return new Response(JSON.stringify({ hobbies: [], nationalities: [] }), { status: 200 });
+          return new Response(JSON.stringify({ hobbies: [], nationalities: [], selected: { hobbies: [], nationalities: [] } }), { status: 200 });
         }
         return new Response(
           JSON.stringify({ data: [], pagination: { page: 1, limit: 30, total: 0, hasMore: false } }),
