@@ -43,3 +43,49 @@ HTMLElement.prototype.getBoundingClientRect = () =>
     y: 0,
     toJSON() {},
   }) as DOMRect;
+
+// jsdom doesn't implement the Popover API (used by UserCard's "+n" hobby
+// popover). This minimal stand-in covers what our components use: the
+// show/hide/toggle methods, `beforetoggle`/`toggle` events with `newState`,
+// declarative `popovertarget` buttons, and hidden-until-open styling (so
+// `toBeVisible()` behaves). Open state is tracked via `data-popover-open`.
+if (typeof HTMLElement.prototype.showPopover !== "function") {
+  const fire = (el: HTMLElement, type: string, newState: "open" | "closed") => {
+    const event = new Event(type);
+    Object.assign(event, { newState, oldState: newState === "open" ? "closed" : "open" });
+    el.dispatchEvent(event);
+  };
+  const isOpen = (el: HTMLElement) => el.hasAttribute("data-popover-open");
+
+  HTMLElement.prototype.showPopover = function showPopover(this: HTMLElement) {
+    if (isOpen(this)) return;
+    fire(this, "beforetoggle", "open");
+    this.setAttribute("data-popover-open", "");
+    fire(this, "toggle", "open");
+  };
+  HTMLElement.prototype.hidePopover = function hidePopover(this: HTMLElement) {
+    if (!isOpen(this)) return;
+    fire(this, "beforetoggle", "closed");
+    this.removeAttribute("data-popover-open");
+    fire(this, "toggle", "closed");
+  };
+  HTMLElement.prototype.togglePopover = function togglePopover(this: HTMLElement) {
+    if (isOpen(this)) this.hidePopover();
+    else this.showPopover();
+    return isOpen(this);
+  };
+
+  document.addEventListener("click", (event) => {
+    const invoker = (event.target as Element | null)?.closest?.("[popovertarget]");
+    const id = invoker?.getAttribute("popovertarget");
+    const target = id ? document.getElementById(id) : null;
+    target?.togglePopover();
+  });
+
+  const style = document.createElement("style");
+  // jsdom's built-in UA sheet already hides `[popover]:not(:popover-open)` with
+  // a more specific selector (jsdom ranks it by specificity, not origin), and
+  // `:popover-open` can't match our stand-in — so force open ones visible.
+  style.textContent = "[popover][data-popover-open] { display: block !important; }";
+  document.head.appendChild(style);
+}
