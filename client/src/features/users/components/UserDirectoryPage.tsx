@@ -14,7 +14,8 @@ import { Drawer } from "@/components/ui/Drawer";
 import { ApiError } from "@/lib/http";
 
 function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
+  // The short ref lets a user's bug report be matched to the server logs.
+  if (error instanceof ApiError) return `${error.message} (ref: ${error.requestId.slice(0, 8)})`;
   if (error instanceof Error) return error.message;
   return "An unexpected error occurred.";
 }

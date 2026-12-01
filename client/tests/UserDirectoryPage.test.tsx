@@ -62,6 +62,7 @@ describe("UserDirectoryPage", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("renders users and sidebar facets from the API", async () => {
@@ -100,15 +101,22 @@ describe("UserDirectoryPage", () => {
   });
 
   it("shows an error state and can retry when the API fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ message: "boom" }), { status: 500 }))
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ message: "boom" }), { status: 500 })
     );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "error").mockImplementation(() => {});
 
     renderPage();
 
     expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
-    expect(screen.getByText("boom")).toBeInTheDocument();
+    // The message carries a short ref of the x-request-id that was sent, so a
+    // user-reported error can be matched to the server's logs.
+    const sentIds = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("x-request-id"));
+    expect(sentIds.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
+    const shown = screen.getByText(/^boom \(ref: [0-9a-f]{8}\)$/);
+    const ref = /ref: ([0-9a-f]{8})/.exec(shown.textContent ?? "")?.[1];
+    expect(sentIds.some((id) => id?.startsWith(ref ?? "-"))).toBe(true);
   });
 
   it("shows the empty state when the API returns no users", async () => {

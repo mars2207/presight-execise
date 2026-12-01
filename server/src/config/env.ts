@@ -8,6 +8,7 @@ const envSchema = z.object({
   SEED_USER_COUNT: z.coerce.number().int().positive().default(10_000),
   SEED_RANDOM_SEED: z.string().default("presight-2026"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
 const parsed = envSchema.safeParse(process.env);

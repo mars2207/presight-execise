@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { getDb } from "../../db/connection.js";
+import { log } from "../../lib/logger.js";
 import type { SortField } from "./users.schema.js";
 import type { FacetValue, UserFilters, UserRow, UserRowWithHobbies } from "./users.types.js";
 
@@ -70,6 +71,36 @@ function buildWhereClause(
   };
 }
 
+/** Collapses the indentation of multi-line SQL so each logged statement fits on one line. */
+function compactSql(sql: string): string {
+  return sql.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Runs a SELECT and logs the exact SQL, bound params, row count and duration
+ * at debug level (LOG_LEVEL=debug), tagged with the current requestId.
+ */
+function queryAll<T>(db: DatabaseSync, sql: string, params: SQLInputValue[]): T[] {
+  const start = performance.now();
+  const rows = db.prepare(sql).all(...params) as unknown as T[];
+  log().debug(
+    { sql: compactSql(sql), params, rowCount: rows.length, durationMs: Math.round(performance.now() - start) },
+    "sql executed"
+  );
+  return rows;
+}
+
+/** Single-row variant of `queryAll`. */
+function queryGet<T>(db: DatabaseSync, sql: string, params: SQLInputValue[]): T {
+  const start = performance.now();
+  const row = db.prepare(sql).get(...params) as unknown as T;
+  log().debug(
+    { sql: compactSql(sql), params, durationMs: Math.round(performance.now() - start) },
+    "sql executed"
+  );
+  return row;
+}
+
 /** Adds one more condition to a clause produced by `buildWhereClause`. */
 function andCondition(clause: string, condition: string): string {
   return clause ? `${clause} AND ${condition}` : `WHERE ${condition}`;
@@ -89,15 +120,15 @@ function getHobbiesForUsers(db: DatabaseSync, userIds: number[]): Map<number, st
   if (userIds.length === 0) return map;
 
   const placeholders = userIds.map(() => "?").join(", ");
-  const rows = db
-    .prepare(
-      `SELECT uh.user_id AS userId, h.name AS name
-       FROM user_hobbies uh
-       JOIN hobbies h ON h.id = uh.hobby_id
-       WHERE uh.user_id IN (${placeholders})
-       ORDER BY h.name COLLATE NOCASE ASC`
-    )
-    .all(...userIds) as unknown as { userId: number; name: string }[];
+  const rows = queryAll<{ userId: number; name: string }>(
+    db,
+    `SELECT uh.user_id AS userId, h.name AS name
+     FROM user_hobbies uh
+     JOIN hobbies h ON h.id = uh.hobby_id
+     WHERE uh.user_id IN (${placeholders})
+     ORDER BY h.name COLLATE NOCASE ASC`,
+    userIds
+  );
 
   for (const row of rows) {
     const list = map.get(row.userId);
@@ -118,23 +149,21 @@ export function findUsers(
 ): { rows: UserRowWithHobbies[]; total: number } {
   const { clause, params } = buildWhereClause(filters, { includeNationality: true, includeHobby: true });
 
-  const totalRow = db.prepare(`SELECT COUNT(*) AS count FROM users u ${clause}`).get(...params) as unknown as {
-    count: number;
-  };
+  const totalRow = queryGet<{ count: number }>(db, `SELECT COUNT(*) AS count FROM users u ${clause}`, params);
 
   const orderColumn = SORT_COLUMN[sort];
   const direction = order === "desc" ? "DESC" : "ASC";
   const offset = (page - 1) * limit;
 
-  const rows = db
-    .prepare(
-      `SELECT u.id, u.first_name, u.last_name, u.age, u.nationality
-       FROM users u
-       ${clause}
-       ORDER BY ${orderColumn} ${direction}, u.id ASC
-       LIMIT ? OFFSET ?`
-    )
-    .all(...params, limit, offset) as unknown as UserRow[];
+  const rows = queryAll<UserRow>(
+    db,
+    `SELECT u.id, u.first_name, u.last_name, u.age, u.nationality
+     FROM users u
+     ${clause}
+     ORDER BY ${orderColumn} ${direction}, u.id ASC
+     LIMIT ? OFFSET ?`,
+    [...params, limit, offset]
+  );
 
   const hobbiesByUser = getHobbiesForUsers(
     db,
@@ -157,18 +186,18 @@ export function findUsers(
 export function getHobbyFacets(filters: UserFilters, db: DatabaseSync = getDb()): FacetValue[] {
   const { clause, params } = buildWhereClause(filters, { includeNationality: true, includeHobby: true });
 
-  return db
-    .prepare(
-      `SELECT h.name AS value, COUNT(*) AS count
-       FROM user_hobbies uh
-       JOIN hobbies h ON h.id = uh.hobby_id
-       JOIN users u ON u.id = uh.user_id
-       ${clause}
-       GROUP BY h.name
-       ORDER BY count DESC, value COLLATE NOCASE ASC
-       LIMIT 20`
-    )
-    .all(...params) as unknown as FacetValue[];
+  return queryAll<FacetValue>(
+    db,
+    `SELECT h.name AS value, COUNT(*) AS count
+     FROM user_hobbies uh
+     JOIN hobbies h ON h.id = uh.hobby_id
+     JOIN users u ON u.id = uh.user_id
+     ${clause}
+     GROUP BY h.name
+     ORDER BY count DESC, value COLLATE NOCASE ASC
+     LIMIT 20`,
+    params
+  );
 }
 
 /**
@@ -181,16 +210,16 @@ export function getSelectedHobbyCounts(filters: UserFilters, db: DatabaseSync = 
   const { clause, params } = buildWhereClause(filters, { includeNationality: true, includeHobby: true });
   const placeholders = filters.hobbies.map(() => "?").join(", ");
 
-  const rows = db
-    .prepare(
-      `SELECT h.name AS value, COUNT(*) AS count
-       FROM user_hobbies uh
-       JOIN hobbies h ON h.id = uh.hobby_id
-       JOIN users u ON u.id = uh.user_id
-       ${andCondition(clause, `h.name IN (${placeholders})`)}
-       GROUP BY h.name`
-    )
-    .all(...params, ...filters.hobbies) as unknown as FacetValue[];
+  const rows = queryAll<FacetValue>(
+    db,
+    `SELECT h.name AS value, COUNT(*) AS count
+     FROM user_hobbies uh
+     JOIN hobbies h ON h.id = uh.hobby_id
+     JOIN users u ON u.id = uh.user_id
+     ${andCondition(clause, `h.name IN (${placeholders})`)}
+     GROUP BY h.name`,
+    [...params, ...filters.hobbies]
+  );
 
   return withZeroCounts(filters.hobbies, rows);
 }
@@ -208,14 +237,14 @@ export function getSelectedNationalityCounts(filters: UserFilters, db: DatabaseS
   );
   const placeholders = filters.nationalities.map(() => "?").join(", ");
 
-  const rows = db
-    .prepare(
-      `SELECT u.nationality AS value, COUNT(*) AS count
-       FROM users u
-       ${andCondition(clause, `u.nationality IN (${placeholders})`)}
-       GROUP BY u.nationality`
-    )
-    .all(...params, ...filters.nationalities) as unknown as FacetValue[];
+  const rows = queryAll<FacetValue>(
+    db,
+    `SELECT u.nationality AS value, COUNT(*) AS count
+     FROM users u
+     ${andCondition(clause, `u.nationality IN (${placeholders})`)}
+     GROUP BY u.nationality`,
+    [...params, ...filters.nationalities]
+  );
 
   return withZeroCounts(filters.nationalities, rows);
 }
@@ -229,14 +258,14 @@ export function getNationalityFacets(
     { includeNationality: false, includeHobby: true }
   );
 
-  return db
-    .prepare(
-      `SELECT u.nationality AS value, COUNT(*) AS count
-       FROM users u
-       ${clause}
-       GROUP BY u.nationality
-       ORDER BY count DESC, value COLLATE NOCASE ASC
-       LIMIT 20`
-    )
-    .all(...params) as unknown as FacetValue[];
+  return queryAll<FacetValue>(
+    db,
+    `SELECT u.nationality AS value, COUNT(*) AS count
+     FROM users u
+     ${clause}
+     GROUP BY u.nationality
+     ORDER BY count DESC, value COLLATE NOCASE ASC
+     LIMIT 20`,
+    params
+  );
 }
