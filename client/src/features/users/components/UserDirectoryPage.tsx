@@ -30,20 +30,49 @@ export function UserDirectoryPage() {
 
   const users = useMemo(() => usersQuery.data?.pages.flatMap((page) => page.data) ?? [], [usersQuery.data]);
   const total = usersQuery.data?.pages[0]?.pagination.total;
-  // Computed against the un-narrowed query result so TS keeps `error`'s type
-  // intact (chaining this through nested ternaries below loses it to `never`).
-  const nextPageErrorMessage = usersQuery.isFetchNextPageError ? errorMessage(usersQuery.error) : undefined;
+  // A failed next page keeps `isFetchNextPageError` (and `isError`) set while
+  // it is retried, so hide the error during the retry to show the spinner.
+  const nextPageErrorMessage =
+    usersQuery.isFetchNextPageError && !usersQuery.isFetchingNextPage ? errorMessage(usersQuery.error) : undefined;
+  const facetsErrorMessage = facetsQuery.isError ? errorMessage(facetsQuery.error) : undefined;
 
   const sidebar = (
     <FilterSidebar
       facets={facetsQuery.data}
       isFacetsLoading={facetsQuery.isLoading}
+      facetsErrorMessage={facetsErrorMessage}
+      onRetryFacets={() => facetsQuery.refetch()}
       selectedNationalities={filters.nationalities}
       selectedHobbies={filters.hobbies}
       onToggleNationality={toggleNationality}
       onToggleHobby={toggleHobby}
     />
   );
+
+  function renderResults() {
+    if (usersQuery.isPending) return <ListLoadingState />;
+
+    // A next-page failure also sets `isError`; keep the loaded cards and let
+    // UserList show that error inline on its trailing row instead.
+    if (usersQuery.isError && !usersQuery.isFetchNextPageError) {
+      return <ErrorState message={errorMessage(usersQuery.error)} onRetry={() => usersQuery.refetch()} />;
+    }
+
+    if (users.length === 0) {
+      return <EmptyState hasActiveFilters={hasActiveFilters} onClearFilters={clearAll} />;
+    }
+
+    return (
+      <UserList
+        users={users}
+        hasNextPage={usersQuery.hasNextPage}
+        isFetchingNextPage={usersQuery.isFetchingNextPage}
+        onLoadMore={() => usersQuery.fetchNextPage()}
+        nextPageErrorMessage={nextPageErrorMessage}
+        onRetryNextPage={() => usersQuery.fetchNextPage()}
+      />
+    );
+  }
 
   return (
     <div className="user-directory">
@@ -93,24 +122,7 @@ export function UserDirectoryPage() {
             onClearAll={clearAll}
           />
 
-          <div className="user-directory__results">
-            {usersQuery.isPending ? (
-              <ListLoadingState />
-            ) : usersQuery.isError ? (
-              <ErrorState message={errorMessage(usersQuery.error)} onRetry={() => usersQuery.refetch()} />
-            ) : users.length === 0 ? (
-              <EmptyState hasActiveFilters={hasActiveFilters} onClearFilters={clearAll} />
-            ) : (
-              <UserList
-                users={users}
-                hasNextPage={usersQuery.hasNextPage}
-                isFetchingNextPage={usersQuery.isFetchingNextPage}
-                onLoadMore={() => usersQuery.fetchNextPage()}
-                nextPageErrorMessage={nextPageErrorMessage}
-                onRetryNextPage={() => usersQuery.fetchNextPage()}
-              />
-            )}
-          </div>
+          <div className="user-directory__results">{renderResults()}</div>
         </main>
       </div>
     </div>

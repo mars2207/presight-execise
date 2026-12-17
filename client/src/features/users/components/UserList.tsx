@@ -20,6 +20,36 @@ const CARD_HEIGHT = 152;
 const ROW_GAP = 16;
 const ROW_HEIGHT = CARD_HEIGHT + ROW_GAP;
 
+interface LoaderRowProps {
+  errorMessage?: string | undefined;
+  onRetry: () => void;
+}
+
+/** The trailing row: a spinner while the next page loads, or its error with a Retry button. */
+function LoaderRow({ errorMessage, onRetry }: LoaderRowProps) {
+  if (errorMessage) {
+    return (
+      <div className="user-list__loader">
+        <div className="user-list__loader-error">
+          <p className="user-list__loader-error-message">{errorMessage}</p>
+          <button type="button" onClick={onRetry} className="user-list__loader-retry">
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="user-list__loader">
+      <div className="user-list__loader-status">
+        <Spinner size="small" />
+        Loading more…
+      </div>
+    </div>
+  );
+}
+
 /**
  * Virtualized, infinitely-scrolling grid of user cards. Rows (not
  * individual cards) are the virtualization unit — `useColumnCount` decides
@@ -80,21 +110,7 @@ export function UserList({
               style={{ height: virtualRow.size, transform: `translateY(${virtualRow.start}px)` }}
             >
               {loader ? (
-                <div className="user-list__loader">
-                  {nextPageErrorMessage ? (
-                    <div className="user-list__loader-error">
-                      <p className="user-list__loader-error-message">{nextPageErrorMessage}</p>
-                      <button type="button" onClick={onRetryNextPage} className="user-list__loader-retry">
-                        Retry
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="user-list__loader-status">
-                      <Spinner size="small" />
-                      Loading more…
-                    </div>
-                  )}
-                </div>
+                <LoaderRow errorMessage={nextPageErrorMessage} onRetry={onRetryNextPage} />
               ) : (
                 <div
                   className="user-list__grid"

@@ -28,37 +28,41 @@ export function FacetGroup({ title, facets, selectedCounts, selected, onToggle, 
     .map((value) => ({ value, count: selectedCountByValue.get(value) }));
   const displayed = [...facets.map((f) => ({ value: f.value, count: f.count as number | undefined })), ...pinned];
 
+  function renderOptions() {
+    if (isLoading && displayed.length === 0) return <FacetSkeleton />;
+
+    if (displayed.length === 0) return <p className="facet-group__empty">No matches</p>;
+
+    return (
+      <ul className="facet-group__list">
+        {displayed.map((facet) => {
+          const isSelected = selected.includes(facet.value);
+          const isZero = facet.count === 0;
+          return (
+            <li key={facet.value} className="facet-group__item">
+              <label className={isZero ? "facet-group__option facet-group__option--zero" : "facet-group__option"}>
+                <span className="facet-group__option-label">
+                  <input
+                    className="facet-group__checkbox"
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => onToggle(facet.value)}
+                  />
+                  <span className="facet-group__value">{facet.value}</span>
+                </span>
+                <span className="facet-group__count">{facet.count ?? "…"}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   return (
     <fieldset className="facet-group">
       <legend className="facet-group__legend">{title}</legend>
-      {isLoading && displayed.length === 0 ? (
-        <FacetSkeleton />
-      ) : displayed.length === 0 ? (
-        <p className="facet-group__empty">No matches</p>
-      ) : (
-        <ul className="facet-group__list">
-          {displayed.map((facet) => {
-            const isSelected = selected.includes(facet.value);
-            const isZero = facet.count === 0;
-            return (
-              <li key={facet.value} className="facet-group__item">
-                <label className={isZero ? "facet-group__option facet-group__option--zero" : "facet-group__option"}>
-                  <span className="facet-group__option-label">
-                    <input
-                      className="facet-group__checkbox"
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => onToggle(facet.value)}
-                    />
-                    <span className="facet-group__value">{facet.value}</span>
-                  </span>
-                  <span className="facet-group__count">{facet.count ?? "…"}</span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {renderOptions()}
     </fieldset>
   );
 }

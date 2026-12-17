@@ -110,13 +110,81 @@ describe("UserDirectoryPage", () => {
     renderPage();
 
     expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
-    // The message carries a short ref of the x-request-id that was sent, so a
+    // The facets request fails too, so the sidebar shows its own error instead of "No matches".
+    expect(await screen.findByText(/couldn't load filters/i)).toBeInTheDocument();
+    expect(screen.queryByText(/no matches/i)).not.toBeInTheDocument();
+    // Each message carries a short ref of the x-request-id that was sent, so a
     // user-reported error can be matched to the server's logs.
     const sentIds = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("x-request-id"));
     expect(sentIds.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
-    const shown = screen.getByText(/^boom \(ref: [0-9a-f]{8}\)$/);
-    const ref = /ref: ([0-9a-f]{8})/.exec(shown.textContent ?? "")?.[1];
-    expect(sentIds.some((id) => id?.startsWith(ref ?? "-"))).toBe(true);
+    const shown = screen.getAllByText(/^boom \(ref: [0-9a-f]{8}\)$/);
+    expect(shown).toHaveLength(2); // the result list's error state and the sidebar's
+    for (const element of shown) {
+      const ref = /ref: ([0-9a-f]{8})/.exec(element.textContent ?? "")?.[1];
+      expect(sentIds.some((id) => id?.startsWith(ref ?? "-"))).toBe(true);
+    }
+  });
+
+  it("keeps loaded users and retries inline when the next page fails", async () => {
+    let releaseRetry: ((response: Response) => void) | undefined;
+    let page2Attempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/users/facets") {
+          return new Response(JSON.stringify(facets), { status: 200 });
+        }
+        if (url.searchParams.get("page") === "1") {
+          const first = usersPage(1);
+          return new Response(
+            JSON.stringify({ ...first, pagination: { page: 1, limit: 30, total: 2, hasMore: true } }),
+            { status: 200 }
+          );
+        }
+        page2Attempts += 1;
+        if (page2Attempts === 1) {
+          return new Response(JSON.stringify({ message: "page 2 down" }), { status: 500 });
+        }
+        // Hold the retry open so the in-flight state can be asserted.
+        return new Promise<Response>((resolve) => {
+          releaseRetry = resolve;
+        });
+      })
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+
+    renderPage();
+
+    // The trailing loader row is in view, so page 2 is requested automatically and fails.
+    expect(await screen.findByText(/^page 2 down \(ref: [0-9a-f]{8}\)$/)).toBeInTheDocument();
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    // While the retry is in flight the row shows the spinner, not the stale error.
+    expect(await screen.findByText(/loading more/i)).toBeInTheDocument();
+    expect(screen.queryByText(/page 2 down/)).not.toBeInTheDocument();
+
+    const grace = {
+      id: 2,
+      firstName: "Grace",
+      lastName: "Hopper",
+      age: 85,
+      nationality: "United States",
+      hobbies: [],
+      avatar: "/api/avatars/2.svg",
+    };
+    releaseRetry?.(
+      new Response(JSON.stringify({ data: [grace], pagination: { page: 2, limit: 30, total: 2, hasMore: false } }), {
+        status: 200,
+      })
+    );
+
+    expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
   });
 
   it("shows the empty state when the API returns no users", async () => {
