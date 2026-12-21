@@ -43,3 +43,7 @@ yarn-error.log*
 
 # personal scratch notes, not part of the deliverable
 /znote/
+
+# local tooling output: Claude Code settings, static check logs
+/.claude/
+/static-check-logs/
