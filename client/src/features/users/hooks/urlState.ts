@@ -14,8 +14,9 @@ export function parseFilters(searchParams: URLSearchParams): UserFiltersState {
 
   return {
     q: searchParams.get("q") ?? "",
-    nationalities: searchParams.getAll("nationality"),
-    hobbies: searchParams.getAll("hobby"),
+    // Dedupe so a hand-edited/shared URL like `?hobby=X&hobby=X` doesn't render duplicate chips (duplicate React keys).
+    nationalities: [...new Set(searchParams.getAll("nationality"))],
+    hobbies: [...new Set(searchParams.getAll("hobby"))],
     sort: sortParam && isSortField(sortParam) ? sortParam : DEFAULT_SORT,
     order: orderParam === "desc" ? "desc" : DEFAULT_ORDER,
   };

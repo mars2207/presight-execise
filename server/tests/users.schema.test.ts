@@ -13,6 +13,12 @@ describe("usersQuerySchema", () => {
     expect(result.nationality).toEqual(["US", "FR"]);
   });
 
+  it("drops duplicate filter values so a repeated hobby doesn't match no one", () => {
+    const result = usersQuerySchema.parse({ hobby: ["Chess", "Chess", "Golf"], nationality: ["US", "US"] });
+    expect(result.hobby).toEqual(["Chess", "Golf"]);
+    expect(result.nationality).toEqual(["US"]);
+  });
+
   it("treats a missing filter as an empty array, not undefined", () => {
     const result = usersQuerySchema.parse({});
     expect(result.hobby).toEqual([]);

@@ -20,6 +20,13 @@ describe("parseFilters", () => {
     });
   });
 
+  it("drops duplicate nationality/hobby values from a hand-edited URL", () => {
+    const params = new URLSearchParams("nationality=US&nationality=US&hobby=Chess&hobby=Chess&hobby=Golf");
+    const result = parseFilters(params);
+    expect(result.nationalities).toEqual(["US"]);
+    expect(result.hobbies).toEqual(["Chess", "Golf"]);
+  });
+
   it("falls back to defaults for an invalid sort field", () => {
     const params = new URLSearchParams("sort=ssn");
     expect(parseFilters(params).sort).toBe("first_name");

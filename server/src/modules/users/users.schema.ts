@@ -4,10 +4,13 @@ export const SORT_FIELDS = ["first_name", "last_name", "age", "nationality"] as 
 export type SortField = (typeof SORT_FIELDS)[number];
 
 /** Express's default query parser yields a string for one occurrence of a key
- *  and an array for repeated keys (`?hobby=a&hobby=b`) — normalize both to an array. */
+ *  and an array for repeated keys (`?hobby=a&hobby=b`) — normalize both to an array.
+ *  Duplicates are dropped: the hobby filter compares matched hobbies against the
+ *  list length, so `?hobby=a&hobby=a` would otherwise match no one. */
 const toArray = (value: unknown): string[] => {
   if (value === undefined) return [];
-  return (Array.isArray(value) ? value : [value]).map(String).filter((v) => v.length > 0);
+  const values = (Array.isArray(value) ? value : [value]).map(String).filter((v) => v.length > 0);
+  return [...new Set(values)];
 };
 
 const emptyToUndefined = (value: unknown): unknown => (value === "" ? undefined : value);
