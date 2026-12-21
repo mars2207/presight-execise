@@ -54,7 +54,14 @@ describe("text filter", () => {
   });
 
   it("matches the combined full name", () => {
-    const { rows, total } = findUsers({ q: "Bob Smith", nationalities: [], hobbies: [] }, "first_name", "asc", 1, 50, db);
+    const { rows, total } = findUsers(
+      { q: "Bob Smith", nationalities: [], hobbies: [] },
+      "first_name",
+      "asc",
+      1,
+      50,
+      db
+    );
     expect(total).toBe(1);
     expect(rows[0]?.last_name).toBe("Smith");
   });

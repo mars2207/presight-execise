@@ -95,9 +95,7 @@ export function UserDirectoryPage() {
       </header>
 
       <div className="user-directory__body">
-        <aside className="user-directory__sidebar">
-          {sidebar}
-        </aside>
+        <aside className="user-directory__sidebar">{sidebar}</aside>
 
         <Drawer open={isMobileFiltersOpen} onClose={() => setIsMobileFiltersOpen(false)} title="Filters">
           {sidebar}

@@ -25,11 +25,7 @@ export function SelectedFilterChips({
       {hobbies.map((value) => (
         <Chip key={`hobby-${value}`} label={value} onRemove={() => onRemoveHobby(value)} />
       ))}
-      <button
-        type="button"
-        onClick={onClearAll}
-        className="selected-filters__clear"
-      >
+      <button type="button" onClick={onClearAll} className="selected-filters__clear">
         Clear all
       </button>
     </div>

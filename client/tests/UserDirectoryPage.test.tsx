@@ -193,7 +193,10 @@ describe("UserDirectoryPage", () => {
       vi.fn(async (input: string | URL) => {
         const url = new URL(String(input), "http://localhost");
         if (url.pathname === "/api/users/facets") {
-          return new Response(JSON.stringify({ hobbies: [], nationalities: [], selected: { hobbies: [], nationalities: [] } }), { status: 200 });
+          return new Response(
+            JSON.stringify({ hobbies: [], nationalities: [], selected: { hobbies: [], nationalities: [] } }),
+            { status: 200 }
+          );
         }
         return new Response(
           JSON.stringify({ data: [], pagination: { page: 1, limit: 30, total: 0, hasMore: false } }),

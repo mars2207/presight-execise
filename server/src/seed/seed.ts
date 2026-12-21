@@ -23,9 +23,7 @@ function main(): void {
   const insertHobby = db.prepare("INSERT INTO hobbies (name) VALUES (?)");
   const hobbyIdByName = new Map<string, number>();
 
-  const insertUser = db.prepare(
-    "INSERT INTO users (first_name, last_name, age, nationality) VALUES (?, ?, ?, ?)"
-  );
+  const insertUser = db.prepare("INSERT INTO users (first_name, last_name, age, nationality) VALUES (?, ?, ?, ?)");
   const insertUserHobby = db.prepare("INSERT INTO user_hobbies (user_id, hobby_id) VALUES (?, ?)");
 
   db.exec("BEGIN");

@@ -12,14 +12,7 @@ export function UserCard({ user }: UserCardProps) {
   return (
     <article className="user-card">
       <div className="user-card__identity">
-        <img
-          className="user-card__avatar"
-          src={user.avatar}
-          alt=""
-          width={48}
-          height={48}
-          loading="lazy"
-        />
+        <img className="user-card__avatar" src={user.avatar} alt="" width={48} height={48} loading="lazy" />
         <div className="user-card__details">
           <p className="user-card__name">
             {user.firstName} {user.lastName}
@@ -97,7 +90,9 @@ function HobbyOverflow({ hobbies, extraCount }: HobbyOverflowProps) {
       const anchor = button.getBoundingClientRect();
       const { width, height } = popover.getBoundingClientRect();
       const fitsBelow = anchor.bottom + POPOVER_GAP + height <= window.innerHeight - VIEWPORT_MARGIN;
-      const top = fitsBelow ? anchor.bottom + POPOVER_GAP : Math.max(VIEWPORT_MARGIN, anchor.top - POPOVER_GAP - height);
+      const top = fitsBelow
+        ? anchor.bottom + POPOVER_GAP
+        : Math.max(VIEWPORT_MARGIN, anchor.top - POPOVER_GAP - height);
       const left = Math.min(
         Math.max(VIEWPORT_MARGIN, anchor.left),
         Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN)

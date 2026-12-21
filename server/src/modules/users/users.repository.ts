@@ -28,10 +28,7 @@ interface WhereOptions {
  * one country doesn't hide the others; the hobby facet includes everything,
  * since AND-narrowing counts are what a hobby checkbox actually does.
  */
-function buildWhereClause(
-  filters: UserFilters,
-  options: WhereOptions
-): { clause: string; params: SQLInputValue[] } {
+function buildWhereClause(filters: UserFilters, options: WhereOptions): { clause: string; params: SQLInputValue[] } {
   const conditions: string[] = [];
   const params: SQLInputValue[] = [];
 
@@ -94,10 +91,7 @@ function queryAll<T>(db: DatabaseSync, sql: string, params: SQLInputValue[]): T[
 function queryGet<T>(db: DatabaseSync, sql: string, params: SQLInputValue[]): T {
   const start = performance.now();
   const row = db.prepare(sql).get(...params) as unknown as T;
-  log().debug(
-    { sql: compactSql(sql), params, durationMs: Math.round(performance.now() - start) },
-    "sql executed"
-  );
+  log().debug({ sql: compactSql(sql), params, durationMs: Math.round(performance.now() - start) }, "sql executed");
   return row;
 }
 

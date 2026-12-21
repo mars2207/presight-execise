@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeColumnCount, computeRowCount, isLoaderRow, itemIndicesForRow } from "@/features/users/components/gridLayout";
+import {
+  computeColumnCount,
+  computeRowCount,
+  isLoaderRow,
+  itemIndicesForRow,
+} from "@/features/users/components/gridLayout";
 
 describe("computeColumnCount", () => {
   it("is 1 below the sm breakpoint", () => {

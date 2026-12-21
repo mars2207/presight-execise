@@ -10,9 +10,7 @@ export function EmptyState({ hasActiveFilters, onClearFilters }: EmptyStateProps
     <div className="empty-state">
       <p className="empty-state__title">No users found</p>
       <p className="empty-state__hint">
-        {hasActiveFilters
-          ? "Try removing some filters or adjusting your search."
-          : "There are no users to show yet."}
+        {hasActiveFilters ? "Try removing some filters or adjusting your search." : "There are no users to show yet."}
       </p>
       {hasActiveFilters && (
         <Button variant="secondary" onClick={onClearFilters}>

@@ -100,13 +100,7 @@ export function UserList({
   }, [lastRowIndex, hasNextPage, isFetchingNextPage, nextPageErrorMessage, users.length, columns, onLoadMore]);
 
   return (
-    <div
-      ref={parentRef}
-      className="user-list"
-      role="feed"
-      aria-busy={isFetchingNextPage}
-      aria-label="User results"
-    >
+    <div ref={parentRef} className="user-list" role="feed" aria-busy={isFetchingNextPage} aria-label="User results">
       <div className="user-list__canvas" style={{ height: virtualizer.getTotalSize() }}>
         {virtualRows.map((virtualRow) => {
           const loader = isLoaderRow(virtualRow.index, users.length, columns);
@@ -122,10 +116,7 @@ export function UserList({
               {loader ? (
                 <LoaderRow errorMessage={nextPageErrorMessage} onRetry={onRetryNextPage} />
               ) : (
-                <div
-                  className="user-list__grid"
-                  style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-                >
+                <div className="user-list__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
                   {indices.map((index) => {
                     const user = users[index];
                     return user ? <UserCard key={user.id} user={user} /> : null;

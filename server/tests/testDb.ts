@@ -25,9 +25,7 @@ export function createTestDb(users: FixtureUser[]): DatabaseSync {
     hobbyIds.set(name, Number(result.lastInsertRowid));
   }
 
-  const insertUser = db.prepare(
-    "INSERT INTO users (first_name, last_name, age, nationality) VALUES (?, ?, ?, ?)"
-  );
+  const insertUser = db.prepare("INSERT INTO users (first_name, last_name, age, nationality) VALUES (?, ?, ?, ?)");
   const insertUserHobby = db.prepare("INSERT INTO user_hobbies (user_id, hobby_id) VALUES (?, ?)");
 
   for (const user of users) {

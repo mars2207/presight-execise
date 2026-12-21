@@ -8,9 +8,7 @@ describe("parseFilters", () => {
   });
 
   it("reads q, repeated nationality/hobby keys, sort, and order", () => {
-    const params = new URLSearchParams(
-      "q=ann&nationality=US&nationality=FR&hobby=Chess&sort=age&order=desc"
-    );
+    const params = new URLSearchParams("q=ann&nationality=US&nationality=FR&hobby=Chess&sort=age&order=desc");
     expect(parseFilters(params)).toEqual({
       q: "ann",
       nationalities: ["US", "FR"],

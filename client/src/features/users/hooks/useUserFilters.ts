@@ -82,8 +82,7 @@ export function useUserFilters(): UseUserFiltersResult {
     setSearchParams(new URLSearchParams(), { replace: true });
   }, [setSearchParams]);
 
-  const hasActiveFilters =
-    filters.q.length > 0 || filters.nationalities.length > 0 || filters.hobbies.length > 0;
+  const hasActiveFilters = filters.q.length > 0 || filters.nationalities.length > 0 || filters.hobbies.length > 0;
 
   return { filters, setQuery, toggleNationality, toggleHobby, setSort, setOrder, clearAll, hasActiveFilters };
 }
