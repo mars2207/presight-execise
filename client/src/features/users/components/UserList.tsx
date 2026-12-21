@@ -13,6 +13,8 @@ interface UserListProps {
   onLoadMore: () => void;
   nextPageErrorMessage?: string | undefined;
   onRetryNextPage: () => void;
+  /** The list scrolls back to the top whenever this value changes identity. */
+  scrollResetKey?: unknown;
 }
 
 /** Must stay in sync with `--card-height` / `--row-gap` in styles/index.css. */
@@ -35,6 +37,7 @@ export function UserList({
   onLoadMore,
   nextPageErrorMessage,
   onRetryNextPage,
+  scrollResetKey,
 }: UserListProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const columns = useColumnCount(parentRef);
@@ -50,6 +53,13 @@ export function UserList({
   const virtualRows = virtualizer.getVirtualItems();
   const lastVirtualRow = virtualRows[virtualRows.length - 1];
   const lastRowIndex = lastVirtualRow?.index;
+
+  // The list stays mounted across filter changes (no skeleton in between),
+  // so a new result set would otherwise open at the old scroll offset.
+  useEffect(() => {
+    virtualizer.scrollToOffset(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollResetKey]);
 
   useEffect(() => {
     if (lastRowIndex === undefined) return;

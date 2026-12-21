@@ -359,6 +359,15 @@ select {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
+  transition: opacity 150ms ease;
+}
+
+/* While a new filter's results load, the previous ones stay on screen and
+   dim, but only after a delay: a fast response swaps the list with no
+   visible intermediate state, which is what stops the flash. */
+.user-directory__results--refreshing {
+  opacity: 0.55;
+  transition-delay: 200ms;
 }
 
 @media (min-width: 640px) {

@@ -148,6 +148,49 @@ describe("UserDirectoryPage", () => {
     expect(screen.getByLabelText(/sort by/i)).toHaveValue("age");
   });
 
+  it("keeps the current results on screen (no skeleton) while a filter change loads", async () => {
+    const user = userEvent.setup();
+    let releaseFiltered: () => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/users/facets") {
+          return new Response(JSON.stringify(facets), { status: 200 });
+        }
+        if (url.searchParams.has("hobby")) {
+          await new Promise<void>((resolve) => {
+            releaseFiltered = resolve;
+          });
+          const filtered: UsersResponse = {
+            ...usersPage(1),
+            data: [{ ...usersPage(1).data[0]!, id: 99, firstName: "Grace", lastName: "Hopper" }],
+          };
+          return new Response(JSON.stringify(filtered), { status: 200 });
+        }
+        return new Response(JSON.stringify(usersPage(1)), { status: 200 });
+      })
+    );
+
+    const { container } = renderPage();
+    await screen.findByText("Ada Lovelace");
+    const results = container.querySelector(".user-directory__results");
+
+    const hobbies = screen.getByRole("group", { name: /hobbies/i });
+    await user.click(within(hobbies).getByRole("checkbox", { name: /chess/i }));
+
+    // The new request is in flight: the old card stays, no skeleton swap.
+    await waitFor(() => expect(results).toHaveAttribute("aria-busy", "true"));
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(screen.queryByText(/loading users/i)).not.toBeInTheDocument();
+
+    releaseFiltered();
+
+    expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
+    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
+    expect(results).toHaveAttribute("aria-busy", "false");
+  });
+
   it("debounces a search keystroke into a new /api/users request with ?q=", async () => {
     const user = userEvent.setup();
     renderPage();

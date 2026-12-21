@@ -33,6 +33,9 @@ export function UserDirectoryPage() {
   // Computed against the un-narrowed query result so TS keeps `error`'s type
   // intact (chaining this through nested ternaries below loses it to `never`).
   const nextPageErrorMessage = usersQuery.isFetchNextPageError ? errorMessage(usersQuery.error) : undefined;
+  // True while the previous filter's results are shown as a placeholder for
+  // the new filter's first page (see `useUsersInfinite`).
+  const isRefreshing = usersQuery.isPlaceholderData;
 
   const sidebar = (
     <FilterSidebar
@@ -93,7 +96,12 @@ export function UserDirectoryPage() {
             onClearAll={clearAll}
           />
 
-          <div className="user-directory__results">
+          <div
+            className={
+              isRefreshing ? "user-directory__results user-directory__results--refreshing" : "user-directory__results"
+            }
+            aria-busy={isRefreshing}
+          >
             {usersQuery.isPending ? (
               <ListLoadingState />
             ) : usersQuery.isError ? (
@@ -103,7 +111,13 @@ export function UserDirectoryPage() {
             ) : (
               <UserList
                 users={users}
-                hasNextPage={usersQuery.hasNextPage}
+                // The placeholder pages belong to the previous filter, so
+                // never page past them into the new one.
+                hasNextPage={usersQuery.hasNextPage && !isRefreshing}
+                // Structural sharing keeps the first page's identity while
+                // more pages are appended; it only changes when a new
+                // filter's results land, which is when to go back to the top.
+                scrollResetKey={usersQuery.data?.pages[0]}
                 isFetchingNextPage={usersQuery.isFetchingNextPage}
                 onLoadMore={() => usersQuery.fetchNextPage()}
                 nextPageErrorMessage={nextPageErrorMessage}
